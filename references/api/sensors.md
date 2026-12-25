@@ -1,6 +1,6 @@
 # 传感器与条件判断
 
-以下接口在机器人程序运行时调用，不是 MCP 工具。根据用户意图将读数赋给变量、传给显示接口或写进条件判断。`get_device_status` 和下载回执都不包含这些读数。
+以下接口在机器人程序运行时调用，不是 MCP 工具。判断和计算使用原始读数，点阵屏显示时先用 `str(...)` 转换。`get_device_status` 和下载回执都不包含这些读数。
 
 巡线探头的模式切换、学习、检测和自动巡线见[巡线传感器](rgb_sensor.md)。
 
@@ -38,7 +38,7 @@
 
 ```python
 if icrobot.rightkey.value() == 0:
-    icrobot.display.show_text(icrobot.power.value())
+    icrobot.display.show_text(str(icrobot.power.value()))
 ```
 
 “每按一次 A 键清零一次里程”：

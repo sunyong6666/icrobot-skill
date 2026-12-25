@@ -8,7 +8,7 @@
 | --- | --- |
 | `icrobot.display.set_brightness(lum)` | 设置亮度，范围 `0–10`。未指定则不改亮度。 |
 | `icrobot.display.show_image(image, mode)` | 显示 24 列图案，显式传入模式，默认静态 `0`。 |
-| `icrobot.display.show_text(var)` | 接收任意类型的值；数值和时间有专门的显示方式，字符串受字库限制。 |
+| `icrobot.display.show_text(var)` | 只传字符串；动态读数先用 `str(...)` 转换，字符受字库限制。 |
 | `icrobot.display.set_pixel(pos_x, pos_y)` | **只亮这一点**：先清掉原画面，再点亮指定坐标。不是闪烁或自动熄灭。 |
 | `icrobot.display.add_pixel(pos_x, pos_y)` | **再亮一点**：点亮并保持指定坐标，保留已有画面。 |
 | `icrobot.display.clear_pixel(pos_x, pos_y)` | 只熄灭指定点，其他点不变。 |
@@ -89,7 +89,8 @@ icrobot.display.clear()
 
 ## 文本、数值和时间
 
-- 数值按数值传入，例如 `icrobot.display.show_text(42)`。保留变量类型，不统一转成字符串。有前导零的文本如 `'007'` 保持字符串。
+- 固定文字和数字直接写成字符串，如 `icrobot.display.show_text('42')`。保留 `'007'` 的前导零。
+- 显示变量、识别结果、传感器读数或计算结果时，用 `str(...)` 转换后再传入，否则可能运行异常。例如仅显示识别到的编码时用 `icrobot.display.show_text(str(icrobot.ai.get_apriltag_information()))`。若还要判断编码，同一轮只读取一次，用 `icrobot.display.show_text(str(tag))` 显示，判断仍使用原始 `tag`。不要把变量名写成字符串字面量。
 - 时间使用字符串 `[x]x:[x]x`，即英文冒号两边各 1–2 位数字，如 `'9:5'`、`'09:05'`。显示时刻不是等待时长。
 - 字符串只保留 ASCII 码 **32–35、37、39–63、65–91、97–125**（含端点）。即空格、数字、大小写英文字母和以下符号：
 

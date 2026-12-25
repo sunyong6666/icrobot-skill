@@ -53,6 +53,18 @@ if not icrobot.ai.apriltag_isrecognized():
     height = icrobot.ai.get_apriltag_size('height')
 ```
 
+“识别到 AprilTag 时显示编码，编码为 1 时尾灯亮红色”：同一轮只读一次，显示时转为字符串，判断时使用原值。
+
+```python
+icrobot.camera.open(0)
+icrobot.ai.set_model(icrobot.ai.apriltag_recognition)
+if not icrobot.ai.apriltag_isrecognized():
+    tag = icrobot.ai.get_apriltag_information()
+    icrobot.display.show_text(str(tag))
+    if tag == 1 or tag == '1':
+        icrobot.taillight.rgb(255, 0, 0)
+```
+
 “等到识别出二维码，读取一次内容”：
 
 ```python
@@ -72,7 +84,7 @@ while True:
     count = 0
     if not icrobot.ai.face_isdetected():
         count = icrobot.ai.get_face_number()
-    icrobot.display.show_text(count)
+    icrobot.display.show_text(str(count))
     time.sleep(0.05)
 ```
 

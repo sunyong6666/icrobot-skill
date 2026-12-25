@@ -23,9 +23,9 @@ description: 为 ICRobot / ESP32 教学机器人生成设备端 Python 程序，
 | --- | --- | --- |
 | 下载前无法确认原连接 | 暂时无法确认原机器人的连接，程序还没下载。要重新连接并下载吗？ | 重新连接原设备并下载 / 只看代码 / 暂不操作 |
 | 蓝牙下载开始超时，仍在线 | 蓝牙下载超时，程序还没发送。机器人还在运行程序吗？如果在运行，请先手动停止再重试。 | 已停止，重新下载 / 没有运行，重新下载 / 暂不操作 |
-| 串口未确认文件模式 | 机器人没确认下载模式，程序还没发送。如果有程序在运行，请先手动停止。 | 已停止，重新下载 / 暂不操作 |
+| 串口连接时下载通道准备超时 | 串口未就绪，程序还没发送。请检查 USB 连接后重试。 | 重新连接原设备并下载 / 只看代码 / 暂不操作 |
 | 串口上传回执格式异常（`stage=upload`、`INVALID_STATUS`） | 无法确认下载结果，请先核对目标坑位。已经写入就不用重发。 | 查看程序 / 暂不操作 |
-| 串口上传超时 | 没收到下载确认。如果有程序在运行，请先手动停止。 | 已停止，重新下载 / 暂不操作 |
+| 串口上传超时 | 没收到下载确认，请先检查目标坑位。若有程序在运行，请先手动停止。 | 未写入，重新下载 / 已写入，无需重试 / 暂不操作 |
 | 两种方式均未发现设备 | 没找到机器人。想用哪种方式连接？ | USB 数据线 / 蓝牙 / 暂不连接 |
 | 摇杆未指定端口 | 摇杆接在哪个端口？ | 1 号（上方） / 2 号（前方） / 3 号（后方） / 4 号（后方） |
 | 点阵动画已下载 | 墨镜动画已下载到 1 号坑位。 | 查看预览 / 查看代码 |
@@ -75,6 +75,7 @@ description: 为 ICRobot / ESP32 教学机器人生成设备端 Python 程序，
 - 所有硬件对象的创建和端口初始化统一放在程序开头，每个对象只初始化一次。循环、按键分支和反复调用的函数中只复用对象，不重复创建或调用 `set_port()`。
 - 区分颜色用途：追踪画面中的色块用摄像头，检测地面颜色用巡线探头，改变灯色用尾灯。只说“识别颜色”且上下文无法判断时，先问要检测画面还是地面。
 - 区分音效与实际动作：“播放发射声”只使用扬声器，不操作炮台。询问“有哪些声音”时只查表回答，不连接或下载。
+- 生成后逐处核对点阵屏的 `show_text()`：只传字符串。固定文本可直接传入，变量、接口返回值和计算结果用 `icrobot.display.show_text(str(value))`。只在显示时转换，保留原值用于判断和计算。
 - 设备环境已提供 `icrobot` 和 `time`，可直接调用 `icrobot.…` 和 `time.sleep(秒数)`。生成代码时默认不写任何 `import` 或 `from … import …`；只有用户或对应 API 文档明确要求导入时，才添加指定的导入。
 - 只使用已记录或用户明确提供的设备 API。缺少必要接口时说明缺什么，请用户补充，不猜测函数名和参数。每条语句独立换行，保留 Python 缩进。
 - 区分设备列表序号、硬件端口 `port` 和下载坑位 `slot`，它们互不决定。生成后核对调用、参数、动作顺序和缩进。需求不清、端口冲突或缺少必要 API 时先澄清，不连接、不下载残缺程序。
@@ -98,6 +99,8 @@ description: 为 ICRobot / ESP32 教学机器人生成设备端 Python 程序，
 | 已连接且 `download_state=failed` | 串口 `serial_retry_ready=true` 表示下次可原地恢复，`serial_reopen_ready=true` 表示下次指定原设备下载时可由服务重开原串口。都不是下载成功。其他情形按[下载失败与恢复](references/errors.md#下载失败与恢复)处理。 |
 | `disconnected` | 结合 `disconnect_reason` 说明主动断开、掉线、连接失败或服务关闭。未知状态不猜测。 |
 | `disconnect_failed`、`cleanup_complete=false` 或状态矛盾 | 用 `get_device_status({"device_id":"…"})` 复核，未确认断开就停止切换和下载。 |
+
+串口收到模式确认或持续有效上报时，MCP 都可返回 `download_ready=true`。按就绪状态继续，不因缺少模式回执或首次连接的 `protocol_verified=false` 暂停；不要自行发送模式指令。上报不能证明下载成功或程序正在运行。
 
 `protocol_verified=true` 仅代表本连接曾下载成功，不代表本次成功、设备身份或程序运行状态。状态是查询时的快照，不是主动推送。
 
@@ -126,7 +129,7 @@ description: 为 ICRobot / ESP32 教学机器人生成设备端 Python 程序，
    - 同一任务选机、恢复连接或失败后重试，沿用该任务已确定的坑位，除非用户明确更改。下载前复核：非 1 号必须能对应到用户的选择，不能只依据助手之前的说法。
 2. 若用户明确说机器人仍在运行程序，提示先手动停止，暂不下载。新建连接、恢复、切换、等待用户后重新查 `list_connections`。核对同一实例、`connected_count=1`、活动 ID 和方式与目标一致、快照 `state=connected` 且 `connected=true`。仅在以下两种情况调用一次 `download_program`，否则按[故障处理](references/errors.md)处理：
    - 通常：`download_ready=true` 且 `download_state=idle/succeeded`。
-   - 上次失败后用户重新要求下载或给出新的编程任务：原串口 `transport=serial`、`download_state=failed`，且 `serial_retry_ready=true` 或 `serial_reopen_ready=true`。即使 `download_ready=false` 也用原 ID 直接提交本次程序，服务按需重开原端口一次，确认文件模式后才上传。不要另调恢复工具、断开或重发。若 `serial_reopen_ready=true` 且用户禁止重连，停止操作，提示“需要重新打开原串口才能继续，本次没有发送程序。”
+   - 上次失败后用户重新要求下载或给出新的编程任务：原串口 `transport=serial`、`download_state=failed`，且 `serial_retry_ready=true` 或 `serial_reopen_ready=true`。即使 `download_ready=false` 也用原 ID 直接提交本次程序，服务按需重开原端口一次，下载通道就绪后才上传。不要另调恢复工具、断开或重发。若 `serial_reopen_ready=true` 且用户禁止重连，停止操作，提示“需要重新打开原串口才能继续，本次没有发送程序。”
 3. 传 `program` 原文、`slot`、`expected_device_id`（完整 ID），可选 `timeout`（默认 30 秒，1–300 秒）。保留换行与缩进，不传代码围栏、文件名或协议报文。MCP 自动选择串口整份上传到对应的 `1.py` 至 `5.py`，或 BLE 逐包确认；不自行分包或计算 CRC。
 4. 仅在 `ok=true`、`device_status=0` 且返回的 `device_id`、`transport`、`slot` 符合预期时报告下载成功，不能声称程序已运行。失败后只核对原设备状态，按[下载失败与恢复](references/errors.md#下载失败与恢复)提示并等待用户回复，不自动恢复、重发、切换或续传。串口 `stage=download_mode` 表示本次未上传；`stage=upload` 缺少有效回执时写入结果未知，不能因 `bytes_sent=0` 就说“尚未写入”。
 

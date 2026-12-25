@@ -56,7 +56,7 @@ while True:
 icrobot.ultrasonic.set_port()
 while True:
     distance = icrobot.ultrasonic.get()
-    icrobot.display.show_text(distance)
+    icrobot.display.show_text(str(distance))
     time.sleep(0.2)
 ```
 
@@ -65,7 +65,7 @@ while True:
 ```python
 icrobot.potentiometer.set_port()
 value = icrobot.potentiometer.value()
-icrobot.display.show_text(value * 100 / 1024)
+icrobot.display.show_text(str(value * 100 / 1024))
 ```
 
 “检查一次，检测到磁铁时尾灯亮蓝，否则熄灭”：
